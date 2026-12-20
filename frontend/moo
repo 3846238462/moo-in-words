@@ -1,0 +1,69 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# moo - play Master of Orion (1993) as text, through the hooked DOSBox and moo1text.py.
+#   moo start [SAVE.GAM]       fresh run folder from a copy of the game (and of SAVE.GAM as slot 7); DOSBox started
+#   moo show                   print the current screen as text with numbered actions
+#   moo do N [a [b]]           take action N (a = value or name; a b = grid cell)
+#   moo pick "label" [a [b]]   take the action whose label is, or else contains, that text
+#   moo save SLOT NAME         save through the game's own save screen into SLOT (1-6) with NAME
+#   moo keep SLOT DIR NAME     copy that slot's file unchanged to DIR/NAME.GAM (refuses to replace)
+#   moo stop                   stop this run's DOSBox
+# MOO_RUN picks the run folder (default ./run), MOO_GAME the game folder (default ./game, only read).
+RUN=${MOO_RUN:-$(pwd)/run}; export MOO_RUN=$RUN
+CODE=$(cd "$(dirname "$0")" && pwd)
+DOSBOX=${MOO_DOSBOX:-dosbox-moohook}
+cmd=$1; [ $# -gt 0 ] && shift
+case "$cmd" in show|do|pick|save|keep|stop)
+  [ -d "$RUN" ] || { echo "There is no run folder at $RUN, so nothing was done: start a game with moo start, or set MOO_RUN to the run folder that moo start made."; exit 1; };;
+esac
+case "$cmd" in
+  start)
+    if [ $# -gt 0 ]; then [ -f "$1" ] || { echo "no such save: $1"; exit 1; }; fi
+    python3 "$CODE/moorun.py" "$RUN" "$@" || exit 1
+    sleep 6
+    echo "started in $RUN; next: moo show";;
+  show) exec python3 "$CODE/moo1text.py" show;;
+  do) exec python3 "$CODE/moo1text.py" do "$@";;
+  pick)
+    L=$1; shift
+    python3 "$CODE/moo1text.py" show >/dev/null 2>&1
+    K=$(python3 -c "
+import json, sys
+a = json.load(open(sys.argv[2] + '/fe-state.json'))['acts']
+l = sys.argv[1]
+r = [i for i, x in enumerate(a, 1) if x['label'] == l] or [i for i, x in enumerate(a, 1) if l in x['label']]
+print(r[0] if r else 0)" "$L" "$RUN")
+    [ "$K" = 0 ] && { echo "no action matching: $L"; exit 1; }
+    exec python3 "$CODE/moo1text.py" do "$K" "$@";;
+  save)
+    # Check the slot and name before touching the game, then check the screen before every step,
+    # so a save started anywhere but the star map stops with a plain sentence and saves nothing.
+    case "$1" in [1-6]) ;; *) echo "The slot must be a number from 1 to 6, so nothing was saved."; exit 1;; esac
+    python3 -c "import re, sys; sys.exit(0 if re.fullmatch(r'[A-Za-z0-9.\-][A-Za-z0-9 .\-]{0,10}', sys.argv[1]) else 1)" "$2" || {
+      echo "A name is 1 to 11 letters, digits, spaces, '-' or '.', not starting with a space, so nothing was saved."; exit 1; }
+    step() {   # step SCREEN LABEL: on the screen named SCREEN, find the action whose label contains LABEL
+      python3 "$CODE/moo1text.py" show >/dev/null 2>&1
+      python3 -c "
+import json, sys
+s = json.load(open(sys.argv[3] + '/fe-state.json'))
+r = [i for i, x in enumerate(s['acts'], 1) if sys.argv[2] in x['label']]
+if s.get('screen') == sys.argv[1] and r:
+    print(r[0])
+else:
+    print('Stopped: the game is on the %s screen, but this step of the save needs the %s screen, so nothing was saved.'
+          % (s.get('screen') or 'unknown', sys.argv[1]), file=sys.stderr); print(0)" "$1" "$2" "$RUN"
+    }
+    K=$(step "star map" "open the game menu") && [ "$K" != 0 ] && python3 "$CODE/moo1text.py" do "$K" >/dev/null &&
+    K=$(step "game menu" "save the game") && [ "$K" != 0 ] && python3 "$CODE/moo1text.py" do "$K" >/dev/null &&
+    K=$(step "save game slots" "type a name for save slot $1 and choose it") && [ "$K" != 0 ] &&
+      python3 "$CODE/moo1text.py" do "$K" "$2" >/dev/null &&
+    K=$(step "save game slots" "save into the chosen slot (OK)") && [ "$K" != 0 ] &&
+      python3 "$CODE/moo1text.py" do "$K" | sed -n 1,2p;;
+  keep)
+    f=$RUN/c/SAVE$1.GAM; mkdir -p "$2"
+    [ -f "$f" ] || { echo "no slot $1 file"; exit 1; }
+    [ -e "$2/$3.GAM" ] && { echo "$2/$3.GAM exists; not replacing"; exit 1; }
+    cp -p "$f" "$2/$3.GAM"; cp -p "$RUN/c/CONFIG.MOO" "$2/$3.CONFIG.MOO"; sha256sum "$2/$3.GAM";;
+  stop) pkill -f "$DOSBOX -conf $RUN/" && echo "stopped";;
+  *) sed -n 2,10p "$0";;
+esac

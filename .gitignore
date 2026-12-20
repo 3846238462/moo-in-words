@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: MIT
+# Nothing private may ever be committed. These rules keep out the copy-check answer file and
+# everything a run makes from your own copy of the game.
+
+# copy-check answers, in any form or place
+secret
+secret.*
+*secret*
+answers*
+*answer*
+!tests/check_copy_answer_never_logged.py
+!tests/scan_for_answer_like.py
+
+# run folders and what they hold: game files, saves, memory exports, logs, screenshots
+run/
+runs/
+game/
+c/
+shots/
+*.GAM
+*.gam
+CONFIG.MOO
+*.CONFIG.MOO
+*.EXE
+*.exe
+*.LBX
+*.lbx
+mem.dump
+mem.dump.tmp
+*.dump
+*.log
+cmd.txt
+fe-state.json
+dosbox.out
+
+# build output and Python caches
+*.o
+dosbox-moohook
+__pycache__/
+*.pyc
