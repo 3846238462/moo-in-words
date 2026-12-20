@@ -21,9 +21,11 @@ owners or publishers of Master of Orion, or to the DOSBox project.
   also carries, as any patch must, a few unchanged lines of the DOSBox source around each change.
 - It holds no code from the game in any form, no game bytes, game text, graphics or sound,
   no saves, and no copy-check material.
-- You supply your own copy of the game, and owning it legitimately is your responsibility. The
+- You supply your own copy of the game, and owning it legitimately is your responsibility. Buy it:
+  **Master of Orion 1+2 on GOG** — https://www.gog.com/en/game/master_of_orion_1_2 (DRM-free). The
   launcher checks the version of its two program files by MD5 hash and refuses any other version;
-  the hashes say nothing about where a copy came from. No download of the game is offered or linked.
+  the hashes say nothing about where a copy came from. No copy of the game itself is offered or
+  linked here; the link above is to the store page where it is sold.
 - The DOSBox part is a patch only, with no binaries; you build DOSBox yourself from its official
   0.74-3 source release.
 
